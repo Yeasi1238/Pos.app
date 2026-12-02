@@ -28,11 +28,21 @@ label{font-size:11px;color:var(--m)}
 .chips span{display:inline-block;background:var(--c);border:1px solid var(--ln);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;margin:4px 4px 0 0}
 .chips .on{background:var(--o)}
 .bars{display:flex;align-items:flex-end;gap:10px;height:110px}.bars i{flex:1;background:#0f3d3a;border-radius:8px}
-#reader{background:#0f3d3a;border-radius:26px;overflow:hidden;min-height:260px}
+#reader{background:#0f3d3a;border-radius:16px;overflow:hidden;height:120px}#reader__scan_region{height:120px!important;overflow:hidden}#reader video{width:100%!important;height:120px!important;object-fit:cover}
 .ic{width:44px;height:44px;border-radius:12px;background:var(--bg);border:1px solid var(--ln);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
 .lf{display:flex;align-items:center;gap:12px}
 .tile{flex-direction:column;align-items:flex-start;justify-content:space-between;height:92px}.tile i{font-style:normal;font-size:26px}
 .nav span{display:flex;justify-content:center;margin-bottom:3px}.ic,.tile i{color:var(--h)}.ob{display:flex;align-items:center;justify-content:center;gap:8px}.tile i{display:flex}
+.mdl{position:fixed;inset:0;background:rgba(10,30,28,.5);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;z-index:999;padding:24px;animation:fi .15s}
+.mb{background:var(--c);color:var(--t);border-radius:26px;padding:22px;width:100%;max-width:340px;box-shadow:0 20px 50px rgba(0,0,0,.3);animation:pop .18s}
+.mt{font-size:18px;font-weight:800;color:var(--h);margin-bottom:6px}.mm{font-size:15px;white-space:pre-line;line-height:1.5;color:var(--t)}
+.mb input{margin-top:14px;font-size:18px;text-align:center}.mr{display:flex;gap:10px;margin-top:18px}
+.mr button{flex:1;padding:13px;border-radius:26px;border:0;font-weight:700;font-size:15px}.mo{background:var(--o);color:#111}.mc{background:transparent;border:2px solid var(--ln)!important;color:var(--t)}
+.ml{max-height:46vh;overflow:auto;margin-top:12px}.li{padding:12px;border:1px solid var(--ln);border-radius:14px;margin-bottom:8px;background:var(--bg)}.li b{display:block}.li span{font-size:13px;color:var(--m)}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}@keyframes fi{from{opacity:0}to{opacity:1}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+.cmp input{padding:9px 10px;margin:2px 0;font-size:14px}.cmp label{font-size:10px}.cmp .ob{padding:10px 4px;font-size:13px}.cmp .chips{display:flex;overflow-x:auto;white-space:nowrap;gap:6px}.cmp .chips span{flex:none;margin:0}
+.cmp #reader,.cmp #reader__scan_region,.cmp #reader video{height:100px!important;min-height:0}
 .red{color:var(--r)}.grn{color:var(--gr)}
 </style></head><body>
 <div id="app"></div>
@@ -53,28 +63,45 @@ const firebaseConfig = {
 // =================================================
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore(), inc = firebase.firestore.FieldValue.increment;
+function modal(o) {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'mdl';
+    d.innerHTML = '<div class="mb"><div class="mt"></div><div class="mm"></div>' + (o.input ? '<input id="mi" type="' + (o.type || 'text') + '"' + (o.type == 'number' || o.type == 'tel' ? ' inputmode="numeric"' : '') + '>' : '') + (o.list ? '<div class="ml"></div>' : '') + '<div class="mr">' + (o.cancel ? '<button class="mc"></button>' : '') + (o.ok === '' ? '' : '<button class="mo"></button>') + '</div></div>';
+    const q = x => d.querySelector(x), none = o.input ? null : false;
+    q('.mt').textContent = o.title || 'Mobilee Hub'; q('.mm').textContent = o.msg || '';
+    if (q('.mo')) q('.mo').textContent = o.ok || 'OK'; if (q('.mc')) q('.mc').textContent = o.cancel;
+    document.body.appendChild(d);
+    const close = v => { d.remove(); res(v); };
+    if (q('.mo')) q('.mo').onclick = () => close(o.input ? q('#mi').value : true);
+    if (q('.mc')) q('.mc').onclick = () => close(o.list ? null : none);
+    if (o.list) o.list.forEach(it => { const e = document.createElement('div'); e.className = 'li'; e.innerHTML = '<b></b><span></span>'; e.firstChild.textContent = it.label; e.lastChild.textContent = it.sub || ''; e.onclick = () => close(it.value); q('.ml').appendChild(e); });
+    d.onclick = e => { if (e.target == d) close(o.list ? null : none); };
+    if (o.input) { const i = q('#mi'); if (o.value) i.value = o.value; setTimeout(() => i.focus(), 50); i.onkeydown = e => { if (e.key == 'Enter') q('.mo').click(); }; }
+  });
+}
+const alertUI = (m, t) => modal({title: t, msg: m});
+window.alert = m => { alertUI(String(m)); };
+const confirmUI = m => modal({msg: m, ok: 'হ্যাঁ', cancel: 'না'});
+const promptUI = (m, o = {}) => modal({msg: m, input: true, cancel: 'Cancel', ...o});
 const P = {"home": "<path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"18\" cy=\"20\" r=\"1\"/><path d=\"M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6\"/>", "scan": "<path d=\"M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16\"/>", "box": "<path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5M12 13v8\"/>", "menu": "<path d=\"M4 6h16M4 12h16M4 18h16\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.6 3.5 2.5 3.5 5.7\"/>", "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 3.6-6 8-6s8 2 8 6\"/>", "chart": "<path d=\"M3 3v18h18M8 17v-5M13 17V7M18 17v-8\"/>", "wallet": "<path d=\"M20 7H5a2 2 0 0 1 0-4h13v4\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15V7\"/><circle cx=\"16\" cy=\"14\" r=\"1\"/>", "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1\"/>", "phone": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "check": "<path d=\"m5 12 5 5 9-10\"/>", "torch": "<path d=\"M9 2h6l-1 6h-4zM10 8v13a1 1 0 0 0 4 0V8\"/>", "kbd": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
 const I = n => n=='taka' ? '<b style="font-size:22px">৳</b>' : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
 const $ = s => document.querySelector(s), A = $('#app');
 const fmt = n => '৳' + Number(n || 0).toLocaleString('en-IN');
-let D = {products: [], sales: [], customers: [], expenses: [], models: []}, shop = {name: 'Mobilee Hub', phone: '', address: 'Brahmanbaria'};
-let F = {}, L = {}, tab = 'home', sub = '', S = {p: null, m: 'Cash', step: 1}, period = 'Day', scanner = null;
+let D = {products: [], sales: [], customers: [], expenses: [], models: [], payables: []}, shop = {name: 'Mobilee Hub', phone: '', address: 'Brahmanbaria'};
+let PID = null, CID = null, CF = {}, CQ = '', PY = {}, AD = null, F = {}, L = {}, tab = 'home', sub = '', S = {p: null, m: 'Cash', step: 1}, period = 'Day', scanner = null;
 if (localStorage.theme == 'dark') document.body.classList.add('dark');
 
-['products', 'sales', 'customers', 'expenses', 'models'].forEach(c =>
-  db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => ({id: d.id, ...d.data()})); if (!scanner) render(); }));
-db.doc('settings/main').onSnapshot(d => { if (d.exists) shop = {...shop, ...d.data()}; if (!scanner) render(); });
 
 const start = p => { const d = new Date(); if (p == 'Week') d.setDate(d.getDate() - 6); if (p == 'Month') d.setDate(1); if (p == 'Year') d.setMonth(0, 1); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const sum = (a, k) => a.reduce((x, y) => x + (+y[k] || 0), 0);
 const stopScan = async () => { if (scanner) { try { await scanner.stop(); } catch (e) {} scanner = null; } };
-async function go(t, s = '') { await stopScan(); tab = t; sub = s; render(); }
+async function go(t, s = '') { clearTimeout(window.dt); await stopScan(); if (t == 'scan') S.f = null; tab = t; sub = s; render(); }
 
 function render() {
   const names = [['home', 'Home', 'home'], ['sell', 'Sell', 'cart'], ['scan', 'Scan', 'scan'], ['stock', 'Stock', 'box'], ['more', 'More', 'menu']];
   $('#nav').innerHTML = names.map(n => `<div class="${tab == n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span>${I(n[2])}</span>${n[1]}</div>`).join('');
-  A.innerHTML = ({home, sell, scan, stock, more})[tab]();
-  if ((tab == 'sell' && S.step == 1) || tab == 'scan' || (tab == 'stock' && sub == 'add')) startScan();
+  A.innerHTML = ({home, sell, scan, stock, more, done, added})[tab]();
+  if ((tab == 'sell' && S.step == 1 && sub != 'history') || tab == 'scan' || (tab == 'stock' && sub == 'add')) startScan();
 }
 
 function home() {
@@ -91,22 +118,31 @@ function home() {
 function findCode(code) { return D.products.find(x => x.imei == code || x.id == code); }
 function startScan() {
   if (scanner) return;
-  scanner = new Html5Qrcode('reader');
-  scanner.start({facingMode: 'environment'}, {fps: 10, qrbox: 200}, async code => {
-    if (tab == 'stock') { await stopScan(); fill(code); render(); return; }
+  scanner = new Html5Qrcode('reader', {formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.QR_CODE], experimentalFeatures: {useBarCodeDetectorIfSupported: true}, verbose: false});
+  scanner.start({facingMode: 'environment'}, {fps: 15, qrbox: (w, h) => ({width: Math.floor(w * 0.92), height: Math.floor(h * 0.82)})}, async code => {
+    if (tab == 'stock') { await stopScan(); fill(code); await tac(); render(); return; }
     const p = findCode(code); if (!p) return;
     await stopScan(); if (tab == 'sell') { S.p = p; } else { S.f = p; } render();
   }).catch(() => { scanner = null; });
 }
 async function torch() { try { await scanner.applyVideoConstraints({advanced: [{torch: true}]}); } catch (e) { alert('Torch এই ফোনে সাপোর্ট করে না'); } }
 async function manual() {
-  const c = prompt('IMEI লিখো'); if (!c) return; const p = findCode(c.trim());
+  const c = await promptUI('ফোনের IMEI নম্বর লিখো', {title: 'Manual IMEI', type: 'tel', ok: 'Find'}); if (!c) return; const p = findCode(c.trim());
   if (!p) return alert('পাওয়া যায়নি'); await stopScan(); if (tab == 'sell') S.p = p; else S.f = p; render();
 }
 const found = p => p ? `<div class="card row" style="border-color:#22c55e"><div class="lf"><div class="ic" style="background:#22c55e;border-radius:50%;color:#fff">${I('check')}</div><div><b>${p.name} found</b><div class="sub">${p.brand} · ${p.qty > 0 ? 'in stock · ' + p.qty + ' left' : 'out of stock'}</div></div></div><b>${fmt(p.price)}</b></div>` : '';
 
+function history() {
+  const a = [...D.sales].sort((x, y) => y.ts - x.ts);
+  return `<div class="row"><h1>Sale history</h1><b class="sub" onclick="go('sell')">‹ New sale</b></div>
+  <div class="grid"><div class="card"><div class="sub">Total sales</div><div class="big">${a.length}</div></div><div class="card"><div class="sub">Amount</div><div class="big">${fmt(sum(a, 'total'))}</div></div></div>
+  ${a.map(s => `<div class="card"><div class="row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${s.name}</b><div class="sub">${s.customer} · ${s.phone || ''}</div></div></div>
+  <div style="text-align:right"><b class="big" style="font-size:16px">${fmt(s.total)}</b><br><span class="pill ${s.due > 0 ? 'rd' : 'gn'}">${s.due > 0 ? 'Due ' + fmt(s.due) : 'Paid'}</span></div></div>
+  <div class="sub" style="margin-top:8px">${new Date(s.ts).toLocaleString()} · ${s.method} · IMEI ···${String(s.imei).slice(-4)}</div></div>`).join('') || '<div class="sub">এখনো কোনো বিক্রি নেই</div>'}`;
+}
 function sell() {
-  if (S.step == 1) return `<h1>New sale</h1><div class="sub">Step 1 of 2 · Scan</div><br><div id="reader"></div>
+  if (sub == 'history') return history();
+  if (S.step == 1) return `<div class="row"><h1>New sale</h1><b style="color:var(--h);font-size:14px" onclick="go('sell','history')">History ›</b></div><div class="sub">Step 1 of 2 · Scan</div><br><div id="reader"></div>
   <div class="sub" style="text-align:center;margin:8px">Scan QR, barcode or IMEI</div>${found(S.p)}
   <div class="row"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="manual()">${I('kbd')} Manual</button></div>
   <button class="btn" onclick="if(!S.p||S.p.qty<1)return alert('আগে ফোন স্ক্যান করো (স্টকে থাকতে হবে)');stopScan();S.step=2;S.total=S.p.price;S.paid=S.p.price;render()">Continue ›</button>`;
@@ -124,67 +160,204 @@ function sell() {
 }
 const upd = () => $('#du').textContent = fmt((S.total || 0) - (S.paid || 0));
 const keep = () => { S.cn = $('#cn').value; S.cp = $('#cp').value; S.ca = $('#ca').value; };
-function pick() {
-  const c = prompt('Saved customers:\n' + D.customers.map((x, i) => (i + 1) + '. ' + x.name + ' ' + x.phone).join('\n') + '\nনম্বর লিখো');
-  const x = D.customers[(+c) - 1]; if (x) { S.cn = x.name; S.cp = x.phone; S.ca = x.address; render(); }
+async function pick() {
+  if (!D.customers.length) return alert('এখনো কোনো সেভ করা কাস্টমার নেই');
+  const i = await modal({title: 'Saved customers', msg: '', list: D.customers.map((x, i) => ({label: x.name, sub: x.phone + (x.due > 0 ? ' · Baki ' + fmt(x.due) : ''), value: i})), cancel: 'Close', ok: ''});
+  const x = D.customers[i]; if (x) { keep(); S.cn = x.name; S.cp = x.phone; S.ca = x.address; render(); }
 }
+let busy = false;
+const wait = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 async function complete() {
+  if (busy) return;
   keep(); if (!S.cn || !S.cp) return alert('নাম ও ফোন দাও');
-  const due = S.total - S.paid, p = S.p, id = S.cp;
-  const b = db.batch();
-  b.set(db.collection('sales').doc(), {name: p.name, imei: p.imei, productId: p.id, customer: S.cn, phone: S.cp, total: S.total, paid: S.paid, due, method: S.m, profit: S.total - (+p.buy || 0), ts: Date.now()});
-  b.update(db.doc('products/' + p.id), {qty: inc(-1)});
-  b.set(db.doc('customers/' + id), {name: S.cn, phone: S.cp, address: S.ca || '', due: inc(due), bought: inc(S.total)}, {merge: true});
-  await b.commit(); S = {p: null, m: 'Cash', step: 1}; go('home');
+  const p = S.p, total = +S.total || 0, paid = +S.paid || 0, due = total - paid, id = String(S.cp).replace(/[\/\s]/g, '');
+  if (!p || !p.id) return alert('ফোন বাছাই হয়নি, আবার স্ক্যান করো');
+  busy = true; A.style.opacity = .5;
+  try {
+    const b = db.batch();
+    b.set(db.collection('sales').doc(), {name: p.name || '', imei: p.imei || '', productId: p.id, customer: S.cn, phone: S.cp, total, paid, due, method: S.m || 'Cash', profit: total - (+p.buy || 0), ts: Date.now()});
+    b.update(db.doc('products/' + p.id), {qty: inc(-1)});
+    b.set(db.doc('customers/' + id), {name: S.cn, phone: S.cp, address: S.ca || '', due: inc(due), bought: inc(total)}, {merge: true});
+    await wait(b.commit());
+    S = {p: null, m: 'Cash', step: 1, last: {name: p.name, color: p.color, imei: p.imei, customer: S.cn, phone: S.cp, total, paid, due, method: S.m}};
+    tab = 'done'; sub = ''; busy = false; A.style.opacity = 1; render(); window.scrollTo(0, 0);
+    clearTimeout(window.dt); window.dt = setTimeout(() => { if (tab == 'done') go('home'); }, 2000);
+  } catch (e) {
+    busy = false; A.style.opacity = 1;
+    alert('বিক্রি সেভ হয়নি। এই লেখাটা আমাকে পাঠাও:\n' + (e.code || '') + ' ' + (e.message || e));
+  }
 }
 
-function scan() { return `<h1>Scan phone</h1><div id="reader"></div><br>${found(S.f)}<div class="row"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="manual()">${I('kbd')} Manual</button></div>`; }
+function done() {
+  const l = S.last; if (!l) return home();
+  return `<div style="text-align:center;margin:18px 0"><div style="width:84px;height:84px;border-radius:50%;background:#22c55e;color:#fff;margin:auto;display:flex;align-items:center;justify-content:center;transform:scale(2.2)">${I('check')}</div>
+  <h1 style="margin-top:48px">Sale complete</h1><div class="sub">বিক্রি সফলভাবে সেভ হয়েছে</div></div>
+  <div class="card"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${l.name}</b><div class="sub">${l.color || ''} · IMEI ···${String(l.imei).slice(-4)}</div></div></div></div>
+  <div class="card"><div class="row"><span class="sub">Customer</span><b>${l.customer}</b></div><div class="row"><span class="sub">Phone</span><b>${l.phone}</b></div><div class="row"><span class="sub">Payment</span><b>${l.method}</b></div><hr style="border:0;border-top:1px solid var(--ln)">
+  <div class="row"><span>Total</span><b class="big">${fmt(l.total)}</b></div><div class="row"><span>Paid</span><b>${fmt(l.paid)}</b></div><div class="row"><span>Due</span><b class="${l.due > 0 ? 'red' : 'grn'}">${fmt(l.due)}</b></div></div>
+  <button class="btn" onclick="go('home')">Back to Home</button><button class="btn" style="background:transparent;border:2px solid var(--h);color:var(--h)" onclick="go('sell')">New sale</button>`;
+}
+function added() {
+  const a = AD; if (!a) return stock();
+  return `<div style="text-align:center;margin:18px 0"><div style="width:84px;height:84px;border-radius:50%;background:#22c55e;color:#fff;margin:auto;display:flex;align-items:center;justify-content:center;transform:scale(2.2)">${I('check')}</div>
+  <h1 style="margin-top:48px">Phone added</h1><div class="sub">ফোন স্টকে যোগ হয়েছে</div></div>
+  <div class="card"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${a.name}</b><div class="sub">${a.brand || ''} · ${a.color || ''}</div></div></div></div>
+  <div class="card"><div class="row"><span class="sub">IMEI</span><b>${a.imei}</b></div><div class="row"><span class="sub">Buy price</span><b>${fmt(a.buy)}</b></div><div class="row"><span>Sell price</span><b class="big">${fmt(a.price)}</b></div></div>
+  <button class="btn" onclick="go('stock')">Back to Stock</button><button class="btn" style="background:transparent;border:2px solid var(--h);color:var(--h)" onclick="go('stock','add')">Add next phone</button>`;
+}
+function scan() { return `<h1>Scan phone</h1><div id="reader"></div><br>${found(S.f)}${S.f ? `<div class="card sub">IMEI ${S.f.imei} · ${S.f.color || ''}</div>${S.f.qty > 0 ? `<button class="btn" style="margin:0 0 10px" onclick="sellScanned()">Sell this phone</button>` : ''}<button class="ob" style="width:100%;margin-bottom:10px" onclick="S.f=null;rescan()">Scan again</button>` : ''}<div class="row"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="manual()">${I('kbd')} Manual</button></div>`; }
 
 function stock() {
   const val = D.products.reduce((a, p) => a + p.buy * p.qty, 0);
-  if (sub == 'add') return `<h1>Add phone</h1><div class="sub">IMEI বারকোড/QR স্ক্যান করলেই সব নিজে বসে যাবে, শুধু দাম দাও</div><br>${D.models.length ? `<div class="sub" style="font-weight:700">Model বেছে নাও</div><div class="chips" style="margin-bottom:12px">${D.models.map(m => `<span class="${F.mid == m.id ? 'on' : ''}" onclick="useM('${m.id}')">${m.name}${m.color ? ' · ' + m.color : ''} <b onclick="event.stopPropagation();delM('${m.id}')">×</b></span>`).join('')}</div>` : ''}<div id="reader"></div>
-  <div class="row" style="margin:10px 0"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="rescan()">${I('scan')} Rescan</button></div>
-  <div class="card">${[['name', 'Model'], ['brand', 'Brand'], ['color', 'Color'], ['imei', 'IMEI']].map(f => `<label>${f[1]}</label><input value="${F[f[0]] || ''}" oninput="F.${f[0]}=this.value">`).join('')}
-  <label>Buy price</label><input type="number" value="${F.buy || ''}" oninput="F.buy=this.value"><label>Sell price</label><input type="number" value="${F.price || ''}" oninput="F.price=this.value"></div>
-  <button class="btn" onclick="addP()">Save &amp; scan next</button><button class="btn" style="background:transparent;border:2px solid var(--h)" onclick="go('stock')">Done</button>`;
+  if (sub == 'add') return `<div class="cmp"><h1 style="font-size:22px;margin:0 0 6px">Add phone</h1>
+  ${F.note ? `<div class="sub" style="color:var(--gr);font-weight:700;margin-bottom:6px">${F.note}</div>` : ''}
+  ${D.models.length ? `<div class="chips" style="margin:0 0 8px">${D.models.map(m => `<span class="${F.mid == m.id ? 'on' : ''}" onclick="useM('${m.id}')">${m.name}${m.color ? ' · ' + m.color : ''} <b onclick="event.stopPropagation();delM('${m.id}')">×</b></span>`).join('')}</div>` : ''}
+  <div id="reader"></div>
+  <div class="row" style="margin:8px 0;gap:6px"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="rescan()">${I('scan')} Rescan</button><button class="ob" onclick="chk()">imei.info</button></div>
+  <div class="card" style="padding:10px;margin-bottom:8px"><div class="g2">${[['name', 'Model'], ['brand', 'Brand'], ['color', 'Color'], ['imei', 'IMEI'], ['buy', 'Buy price'], ['price', 'Sell price']].map(f => `<div><label>${f[1]}</label><input ${f[0] == 'buy' || f[0] == 'price' ? 'type="number"' : ''} value="${F[f[0]] || ''}" oninput="F.${f[0]}=this.value"></div>`).join('')}</div></div>
+  <div class="row" style="gap:8px"><button class="btn" style="flex:2;margin:0" onclick="addP()">Save &amp; scan next</button><button class="btn" style="flex:1;margin:0;background:transparent;border:2px solid var(--h);color:var(--h)" onclick="go('stock')">Done</button></div></div>`;
   return `<h1>Stock</h1><div class="hero"><span>Stock value (buy)</span><b>${fmt(val)}</b></div><button class="btn" style="margin:0 0 12px" onclick="F={...L};go('stock','add')">+ Add phone</button>
   ${D.products.map(p => `<div class="card row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${p.name}</b><div class="sub">${p.brand} · ${p.color} · ${p.imei}</div></div></div><div style="text-align:right"><b>${fmt(p.price)}</b><br><span class="pill ${p.qty > 0 ? 'gn' : 'rd'}">${p.qty} left</span><br><small class="red" onclick="delP('${p.id}')">delete</small></div></div>`).join('')}`;
 }
 async function useM(id) { const m = D.models.find(x => x.id == id); if (!m) return; await stopScan(); F = {mid: id, name: m.name, brand: m.brand, color: m.color, buy: m.buy, price: m.price}; render(); }
-const delM = id => confirm('এই মডেল লিস্ট থেকে মুছবে? (ফোনের স্টক মুছবে না)') && db.doc('models/' + id).delete();
+const delM = async id => (await confirmUI('এই মডেল লিস্ট থেকে মুছবে? (ফোনের স্টক মুছবে না)')) && db.doc('models/' + id).delete();
+async function chk() { if (!F.imei) return alert('আগে IMEI স্ক্যান করো'); try { navigator.clipboard.writeText(F.imei); } catch (e) {} await alertUI('IMEI কপি হয়েছে। সাইটে পেস্ট করে মডেল দেখো, তারপর অ্যাপে ফিরে এসে মডেল লিখো।', 'imei.info'); window.open('https://www.imei.info/', '_blank'); }
+async function sellScanned() { const p = S.f; S = {p, m: 'Cash', step: 2, total: p.price, paid: p.price}; go('sell'); }
 async function rescan() { await stopScan(); render(); }
 function guess() { if (F.brand || !F.name) return; const n = F.name.toLowerCase(), m = {galaxy: 'Samsung', samsung: 'Samsung', redmi: 'Xiaomi', poco: 'Xiaomi', xiaomi: 'Xiaomi', iphone: 'Apple', tecno: 'Tecno', infinix: 'Infinix', itel: 'Itel', realme: 'Realme', oppo: 'Oppo', vivo: 'Vivo', symphony: 'Symphony', walton: 'Walton', nokia: 'Nokia'}; for (const k in m) if (n.includes(k)) { F.brand = m[k]; break; } }
+const TAC_URL = 'https://raw.githubusercontent.com/MoazEb/tac-database/main/tac_full.csv';
+let TACTXT = null;
+async function loadTac() {
+  if (TACTXT) return TACTXT;
+  const c = await caches.open('tac-db'); let r = await c.match(TAC_URL);
+  if (!r) { r = await fetch(TAC_URL); if (!r.ok) throw new Error('HTTP ' + r.status); await c.put(TAC_URL, r.clone()); }
+  return TACTXT = await r.text();
+}
+async function tac() {
+  if (!F.imei || F.imei.length < 8 || F.name) return;
+  try {
+    const t = await loadTac(), k = ',' + F.imei.slice(0, 8) + ',', i = t.indexOf(k);
+    if (i < 0) { F.note = 'মডেল ডাটাবেসে পাওয়া যায়নি, হাতে লিখো।'; return; }
+    const st = t.lastIndexOf('\n', i) + 1; let e = t.indexOf('\n', i); if (e < 0) e = t.length;
+    const b = t.slice(st, i).replace(/^"|"$/g, ''), sp = t.slice(i + k.length, e).replace(/\r$/, '').replace(/^"|"$/g, '').replace(/""/g, '"');
+    F.brand = b.charAt(0).toUpperCase() + b.slice(1).toLowerCase(); F.name = sp;
+    F.note = 'ডাটাবেস থেকে পাওয়া গেছে: ' + sp + '। নাম ঠিক করে রং আর দাম দাও।';
+  } catch (e) { F.note = 'মডেল ডাটাবেস লোড হয়নি (' + e.message + '), হাতে লিখো।'; }
+}
 function fill(c) {
-  c = c.trim(); navigator.vibrate && navigator.vibrate(80);
+  c = c.trim(); F.note = ''; navigator.vibrate && navigator.vibrate(80);
   try { const j = JSON.parse(c); if (j && typeof j == 'object') { Object.assign(F, {name: j.name || j.model || F.name, brand: j.brand || F.brand, color: j.color || F.color, imei: j.imei || F.imei, buy: j.buy ?? F.buy, price: j.price ?? F.price}); guess(); return; } } catch (e) {}
   const p = c.split(/[|;\n]/).map(x => x.trim());
   if (p.length >= 4) { [F.name, F.brand, F.color, F.imei] = p; if (p[4]) F.buy = p[4]; if (p[5]) F.price = p[5]; }
   else { const m = c.match(/\d{15}/); F.imei = m ? m[0] : c; }
+  if (!F.name && F.imei) { const q = D.products.find(x => String(x.imei).slice(0, 8) == F.imei.slice(0, 8)); if (q) Object.assign(F, {name: q.name, brand: q.brand, color: q.color, buy: q.buy, price: q.price}); }
   guess(); if (D.products.some(x => x.imei == F.imei)) alert('এই IMEI আগেই যোগ করা আছে');
 }
 async function addP() {
   await stopScan();
   if (!F.name || !F.imei || !F.price) { alert('IMEI স্ক্যান করো, মডেল ও বিক্রির দাম দাও'); return render(); }
   if (D.products.some(p => p.imei == F.imei)) { alert('এই IMEI আগেই যোগ করা আছে'); return render(); }
-  await db.collection('products').add({name: F.name, brand: F.brand || '', color: F.color || '', imei: F.imei, buy: +F.buy || 0, price: +F.price, qty: 1});
-  const md = {name: F.name, brand: F.brand || '', color: F.color || '', buy: +F.buy || 0, price: +F.price};
-  const ex = D.models.find(m => m.id == F.mid) || D.models.find(m => m.name == md.name && m.color == md.color);
-  let mid = ex ? ex.id : null;
-  if (ex) await db.doc('models/' + ex.id).set(md); else mid = (await db.collection('models').add(md)).id;
-  L = {mid, name: F.name, brand: F.brand, color: F.color, buy: F.buy, price: F.price}; F = {...L}; render();
+  try {
+    const md = {name: F.name, brand: F.brand || '', color: F.color || '', buy: +F.buy || 0, price: +F.price};
+    const ex = D.models.find(m => m.id == F.mid) || D.models.find(m => m.name == md.name && m.color == md.color);
+    const mref = ex ? db.doc('models/' + ex.id) : db.collection('models').doc(), b = db.batch();
+    b.set(db.collection('products').doc(), {...md, imei: F.imei, qty: 1});
+    b.set(mref, md);
+    await wait(b.commit());
+    var mid = mref.id;
+  } catch (e) { alert('ফোন সেভ হয়নি। এই লেখাটা আমাকে পাঠাও:\n' + (e.code || '') + ' ' + (e.message || e)); return render(); }
+  AD = {name: F.name, brand: F.brand, color: F.color, imei: F.imei, buy: F.buy, price: F.price};
+  L = {mid, name: F.name, brand: F.brand, color: F.color, buy: F.buy, price: F.price}; F = {...L};
+  tab = 'added'; sub = ''; render(); window.scrollTo(0, 0);
+  clearTimeout(window.dt); window.dt = setTimeout(() => { if (tab == 'added') go('stock'); }, 2000);
 }
-const delP = id => confirm('Delete?') && db.doc('products/' + id).delete();
+const delP = async id => (await confirmUI('এই ফোন স্টক থেকে মুছবে?')) && db.doc('products/' + id).delete();
 
 function more() {
-  const items = [['customers', 'Customers', 'Profiles, baki, purchases', 'users'], ['reports', 'Reports', 'Sales, profit, due', 'chart'], ['expenses', 'Expenses', 'Rent, bills, staff', 'wallet'], ['settings', 'Settings', 'Theme, shop info, backup', 'gear']];
+  const items = [['customers', 'Customers', 'Profiles, baki, purchases', 'users'], ['reports', 'Reports', 'Sales, profit, due', 'chart'], ['expenses', 'Expenses', 'Rent, bills, staff', 'wallet'], ['payables', 'Payables', 'টাকা পাবে যারা: নাম, ঠিকানা, ফোন, পরিমাণ', 'taka'], ['settings', 'Settings', 'Theme, shop info, backup', 'gear']];
   if (!sub) return `<h1>More</h1>${items.map(i => `<div class="card row" onclick="go('more','${i[0]}')"><div class="lf"><div class="ic">${I(i[3])}</div><div><b>${i[1]}</b><div class="sub">${i[2]}</div></div></div>›</div>`).join('')}`;
-  return `<div class="sub" onclick="go('more')">‹ More</div>` + ({customers, reports, expenses, settings})[sub]();
+  const bk = {customer: 'customers', custform: 'customers', payable: 'payables', payform: 'payables'}[sub], bl = {customers: 'Customers', payables: 'Payables'}[bk] || 'More';
+  return `<div class="sub" style="padding:4px 0" onclick="go('more'${bk ? ",'" + bk + "'" : ''})">‹ ${bl}</div>` + ({customers, customer, custform, reports, expenses, payables, payable, payform, settings})[sub]();
+}
+function owedList(q) {
+  q = (q || '').toLowerCase();
+  const a = D.payables.filter(p => (p.name + ' ' + p.phone + ' ' + (p.address || '')).toLowerCase().includes(q)).sort((x, y) => y.amount - x.amount);
+  return a.map(p => `<div class="card row" onclick="openP('${p.id}')"><div class="lf"><div class="ic">${I('user')}</div><div><b>${p.name}</b><div class="sub">${p.phone || ''} · ${p.address || ''}</div></div></div><b class="red" style="font-size:18px">${fmt(p.amount)}</b></div>`).join('') || '<div class="sub">কেউ নেই</div>';
+}
+function payables() {
+  return `<div class="row"><h1>Payables</h1><b style="color:var(--h)" onclick="PY={};go('more','payform')">+ Add</b></div>
+  <div class="hero" style="padding:14px"><span>মোট দিতে হবে</span><b style="font-size:34px;margin-bottom:0">${fmt(sum(D.payables, 'amount'))}</b></div>
+  <input placeholder="Search name / phone" oninput="$('#pl').innerHTML=owedList(this.value)"><div id="pl" style="margin-top:10px">${owedList('')}</div>`;
+}
+const openP = id => { PID = id; go('more', 'payable'); };
+function payable() {
+  const p = D.payables.find(x => x.id == PID); if (!p) return '<div class="sub">পাওয়া যায়নি</div>';
+  const lg = [...(p.log || [])].sort((a, b) => b.ts - a.ts);
+  return `<div class="hero" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:var(--o);color:#111;margin:auto;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800">${(p.name || '?').charAt(0).toUpperCase()}</div>
+  <b style="font-size:26px;margin:10px 0 4px">${p.name}</b><a href="tel:${p.phone}" style="color:#fff">${p.phone || ''}</a><div style="opacity:.8;margin-top:4px">${p.address || ''}</div></div>
+  <div class="card"><div class="sub">কত টাকা পাবে</div><div class="big red">${fmt(p.amount)}</div></div>
+  <div class="row" style="margin-bottom:12px"><button class="ob" onclick="payP('${p.id}')">Pay</button><button class="ob" onclick="editPY('${p.id}')">Edit</button><button class="ob" onclick="delPY('${p.id}')">Delete</button></div>
+  <div class="sub" style="font-weight:700;margin:8px 0">Payment history (${lg.length})</div>
+  ${lg.map(x => `<div class="card row"><div><b>Paid</b><div class="sub">${new Date(x.ts).toLocaleString()}</div></div><b class="grn">${fmt(x.a)}</b></div>`).join('') || '<div class="sub">এখনো কিছু দেওয়া হয়নি</div>'}`;
+}
+function payform() {
+  return `<h1>${PY.id ? 'Edit' : 'Add person'}</h1><div class="card">${[['name', 'Name', 'text'], ['phone', 'Phone', 'tel'], ['address', 'Address', 'text'], ['amount', 'কত টাকা পাবে', 'number']].map(f => `<label>${f[1]}</label><input type="${f[2]}" value="${PY[f[0]] ?? ''}" oninput="PY.${f[0]}=this.value">`).join('')}</div>
+  <button class="btn" onclick="savePY()">${PY.id ? 'Update' : 'Save'}</button><button class="btn" style="background:transparent;border:2px solid var(--h)" onclick="go('more',PY.id?'payable':'payables')">Cancel</button>`;
+}
+async function savePY() {
+  if (!PY.name || !(+PY.amount > 0)) return alert('নাম আর টাকা দাও');
+  const d = {name: PY.name, phone: PY.phone || '', address: PY.address || '', amount: +PY.amount};
+  try {
+    if (PY.id) { await wait(db.doc('payables/' + PY.id).set(d, {merge: true})); PID = PY.id; }
+    else { d.ts = Date.now(); const ref = db.collection('payables').doc(); await wait(ref.set(d)); PID = ref.id; }
+  } catch (e) { return alert('সেভ হয়নি: ' + (e.message || e)); }
+  PY = {}; go('more', 'payable');
+}
+const editPY = id => { PY = {...D.payables.find(p => p.id == id)}; go('more', 'payform'); };
+const delPY = async id => { if (await confirmUI('এই নাম মুছে ফেলবে?')) { await wait(db.doc('payables/' + id).delete()); go('more', 'payables'); } };
+async function payP(id) {
+  const p = D.payables.find(x => x.id == id), a = +(await promptUI(p.name + ' কে কত টাকা দিলে?\nবাকি আছে ' + fmt(p.amount), {title: 'Pay', type: 'number', ok: 'Pay'}));
+  if (!(a > 0)) return;
+  const pay = Math.min(a, p.amount);
+  await wait(db.doc('payables/' + id).update({amount: p.amount - pay, log: [...(p.log || []), {a: pay, ts: Date.now()}]}));
+}
+const cid = p => String(p || '').replace(/[\/\s]/g, '');
+function custList(q) {
+  q = (q || '').toLowerCase();
+  const a = D.customers.filter(c => (c.name + ' ' + c.phone + ' ' + (c.address || '')).toLowerCase().includes(q)).sort((x, y) => (y.due || 0) - (x.due || 0));
+  return a.map(c => `<div class="card row" onclick="openC('${c.id}')"><div class="lf"><div class="ic">${I('user')}</div><div><b>${c.name}</b><div class="sub">${c.phone} · ${c.address || ''}</div></div></div>
+  <div style="text-align:right"><b class="${c.due > 0 ? 'red' : 'grn'}">${c.due > 0 ? 'Baki ' + fmt(c.due) : 'Clear'}</b><br><span class="sub">${fmt(c.bought)}</span></div></div>`).join('') || '<div class="sub">কোনো কাস্টমার নেই</div>';
 }
 function customers() {
-  return `<h1>Customers</h1>${D.customers.map(c => `<div class="card row"><div class="lf"><div class="ic">${I('user')}</div><div><b>${c.name}</b><div class="sub">${c.phone} · ${c.address || ''}<br>Bought ${fmt(c.bought)}</div></div></div>
-  <div style="text-align:right"><b class="${c.due > 0 ? 'red' : 'grn'}">Baki ${fmt(c.due)}</b><br><small onclick="collect('${c.id}')" style="color:var(--h);font-weight:700">+ Collect</small></div></div>`).join('')}`;
+  return `<div class="row"><h1>Customers</h1><b style="color:var(--h)" onclick="CF={};go('more','custform')">+ Add</b></div>
+  <input placeholder="Search name / phone" oninput="$('#cl').innerHTML=custList(this.value)"><div id="cl" style="margin-top:10px">${custList('')}</div>`;
 }
-async function collect(id) { const a = +prompt('কত টাকা পেলে?'); if (a > 0) await db.doc('customers/' + id).update({due: inc(-a)}); }
+const openC = id => { CID = id; go('more', 'customer'); };
+function customer() {
+  const c = D.customers.find(x => x.id == CID); if (!c) return '<div class="sub">Customer পাওয়া যায়নি</div>';
+  const sl = D.sales.filter(s => cid(s.phone) == c.id).sort((a, b) => b.ts - a.ts);
+  return `<div class="hero" style="text-align:center"><div style="width:64px;height:64px;border-radius:50%;background:var(--o);color:#111;margin:auto;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800">${(c.name || '?').charAt(0).toUpperCase()}</div>
+  <b style="font-size:26px;margin:10px 0 4px">${c.name}</b><a href="tel:${c.phone}" style="color:#fff">${c.phone}</a><div style="opacity:.8;margin-top:4px">${c.address || ''}</div></div>
+  <div class="grid"><div class="card"><div class="sub">Total bought</div><div class="big">${fmt(c.bought)}</div></div><div class="card"><div class="sub">Baki</div><div class="big ${c.due > 0 ? 'red' : 'grn'}">${fmt(c.due)}</div></div></div>
+  <div class="row" style="margin-bottom:12px">${c.due > 0 ? `<button class="ob" onclick="collect('${c.id}')">Collect</button>` : ''}<button class="ob" onclick="CF={...D.customers.find(x=>x.id=='${c.id}')};go('more','custform')">Edit</button><button class="ob" onclick="delC('${c.id}')">Delete</button></div>
+  <div class="sub" style="font-weight:700;margin:8px 0">Purchase history (${sl.length})</div>
+  ${sl.map(x => `<div class="card"><div class="row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${x.name}</b><div class="sub">${new Date(x.ts).toLocaleDateString()} · ${x.method}</div></div></div>
+  <div style="text-align:right"><b>${fmt(x.total)}</b><br><span class="pill ${x.due > 0 ? 'rd' : 'gn'}">${x.due > 0 ? 'Due ' + fmt(x.due) : 'Paid'}</span></div></div></div>`).join('') || '<div class="sub">কোনো কেনাকাটা নেই</div>'}`;
+}
+function custform() {
+  return `<h1>${CF.id ? 'Edit customer' : 'Add customer'}</h1><div class="card">${[['name', 'Name', 'text'], ['phone', 'Phone', 'tel'], ['address', 'Address', 'text'], ['due', 'Baki (আগের বাকি, থাকলে)', 'number']].map(f => `<label>${f[1]}</label><input type="${f[2]}" value="${CF[f[0]] ?? ''}" ${f[0] == 'phone' && CF.id ? 'readonly' : ''} oninput="CF.${f[0]}=this.value">`).join('')}</div>
+  <button class="btn" onclick="saveC()">${CF.id ? 'Update' : 'Save customer'}</button><button class="btn" style="background:transparent;border:2px solid var(--h)" onclick="go('more',CF.id?'customer':'customers')">Cancel</button>`;
+}
+async function saveC() {
+  if (!CF.name || !CF.phone) return alert('নাম ও ফোন দাও');
+  const id = CF.id || cid(CF.phone), d = {name: CF.name, phone: CF.phone, address: CF.address || '', due: +CF.due || 0};
+  if (!CF.id && D.customers.some(x => x.id == id)) return alert('এই ফোন নম্বরে কাস্টমার আগেই আছে');
+  if (!CF.id) d.bought = 0;
+  try { await wait(db.doc('customers/' + id).set(d, {merge: true})); } catch (e) { return alert('সেভ হয়নি: ' + (e.message || e)); }
+  CID = id; CF = {}; go('more', 'customer');
+}
+const delC = async id => { if (await confirmUI('এই কাস্টমার মুছবে? (বিক্রির হিসাব থাকবে)')) { await wait(db.doc('customers/' + id).delete()); go('more', 'customers'); } };
+async function collect(id) { const c = D.customers.find(x => x.id == id), a = +(await promptUI(c.name + ' এর কাছ থেকে কত টাকা পেলে?\nবাকি আছে ' + fmt(c.due), {title: 'Collect baki', type: 'number', ok: 'Save'})); if (a > 0) await db.doc('customers/' + id).update({due: inc(-a)}); }
 function reports() {
   const f = D.sales.filter(s => s.ts >= start(period)), ex = D.expenses.filter(e => e.ts >= start(period));
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); d.setHours(0, 0, 0, 0); const a = d.getTime(); return sum(D.sales.filter(s => s.ts >= a && s.ts < a + 864e5), 'total'); }), mx = Math.max(...days, 1);
@@ -208,216 +381,8 @@ function settings() {
 function theme(t) { localStorage.theme = t; document.body.classList.toggle('dark', !!t); }
 async function saveS() { await db.doc('settings/main').set({name: $('#sn').value, phone: $('#sp').value, address: $('#sa').value}); alert('Saved'); }
 function backup() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], {type: 'application/json'})); a.download = 'mobilee-backup.json'; a.click(); }
-render();
-</script></body></html><!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Mobilee Hub</title>
-<style>
-:root{--h:#0f3d3a;--o:#f4a640;--bg:#f5f0e4;--c:#fff;--t:#111;--m:#6b6b6b;--ln:#e6dfcc;--r:#b3261e;--gr:#1e7e34}
-body.dark{--bg:#0b1f1e;--c:#12302e;--t:#f3efe3;--m:#a9b8b5;--ln:#24433f;--h:#f3efe3}
-*{box-sizing:border-box;font-family:Roboto,Arial,sans-serif}
-body{margin:0;background:var(--bg);color:var(--t);max-width:480px;margin:auto;min-height:100vh}
-#app{padding:20px 20px 90px}
-h1{color:var(--h);font-size:28px;margin:6px 0 14px}
-.card{background:var(--c);border:1px solid var(--ln);border-radius:20px;padding:14px;margin-bottom:12px}
-.hero{background:#0f3d3a;color:#fff;border-radius:26px;padding:20px;margin-bottom:12px}
-.hero b{font-size:42px;display:block;margin:6px 0 12px}
-.pill{display:inline-block;border-radius:20px;padding:5px 11px;font-size:12px;font-weight:700;margin-right:6px}
-.or{background:var(--o);color:#111}.gn{background:#cdebd3;color:#111}.rd{background:#f6cfc8;color:#111}.dk{background:#1d5a55;color:#fff}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.tile{background:var(--c);border:1px solid var(--ln);border-radius:20px;height:76px;padding:14px;display:flex;align-items:flex-end;font-weight:700;color:var(--h);font-size:14px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.btn{width:100%;padding:16px;border-radius:30px;border:0;background:var(--o);font-weight:700;font-size:16px;color:#111;margin-top:10px}
-.ob{flex:1;padding:14px;border-radius:30px;border:2px solid var(--h);background:transparent;color:var(--h);font-weight:700;font-size:15px}
-input,select{width:100%;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--bg);color:var(--t);font-size:15px;margin:4px 0}
-label{font-size:11px;color:var(--m)}
-.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--c);border-top:1px solid var(--ln);display:flex}
-.nav div{flex:1;text-align:center;padding:14px 0 12px;font-size:12px;font-weight:700;color:var(--m);border-top:3px solid transparent}
-.nav .on{color:var(--h);border-top-color:var(--o)}
-.sub{color:var(--m);font-size:13px}.big{font-size:22px;font-weight:800;color:var(--h)}
-.chips span{display:inline-block;background:var(--c);border:1px solid var(--ln);border-radius:20px;padding:6px 12px;font-size:12px;font-weight:700;margin:4px 4px 0 0}
-.chips .on{background:var(--o)}
-.bars{display:flex;align-items:flex-end;gap:10px;height:110px}.bars i{flex:1;background:#0f3d3a;border-radius:8px}
-#reader{background:#0f3d3a;border-radius:26px;overflow:hidden;min-height:260px}
-.ic{width:44px;height:44px;border-radius:12px;background:var(--bg);border:1px solid var(--ln);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
-.lf{display:flex;align-items:center;gap:12px}
-.tile{flex-direction:column;align-items:flex-start;justify-content:space-between;height:92px}.tile i{font-style:normal;font-size:26px}
-.nav span{display:flex;justify-content:center;margin-bottom:3px}.ic,.tile i{color:var(--h)}.ob{display:flex;align-items:center;justify-content:center;gap:8px}.tile i{display:flex}
-.red{color:var(--r)}.grn{color:var(--gr)}
-</style></head><body>
-<div id="app"></div>
-<div class="nav" id="nav"></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://unpkg.com/html5-qrcode"></script>
-<script>
-// ====== ১) এখানে তোমার Firebase config বসাও ======
-const firebaseConfig = {
-  apiKey: "AIzaSyDiXQOqsHaHg-Z-SuSdIINDu6RwOVmvKz0",
-  authDomain: "posap-9805e.firebaseapp.com",
-  projectId: "posap-9805e",
-  storageBucket: "posap-9805e.firebasestorage.app",
-  messagingSenderId: "409507209502",
-  appId: "1:409507209502:web:ab193f54a305d2c5e1690f"
-};
-// =================================================
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore(), inc = firebase.firestore.FieldValue.increment;
-const P = {"home": "<path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"18\" cy=\"20\" r=\"1\"/><path d=\"M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6\"/>", "scan": "<path d=\"M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16\"/>", "box": "<path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5M12 13v8\"/>", "menu": "<path d=\"M4 6h16M4 12h16M4 18h16\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.6 3.5 2.5 3.5 5.7\"/>", "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 3.6-6 8-6s8 2 8 6\"/>", "chart": "<path d=\"M3 3v18h18M8 17v-5M13 17V7M18 17v-8\"/>", "wallet": "<path d=\"M20 7H5a2 2 0 0 1 0-4h13v4\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15V7\"/><circle cx=\"16\" cy=\"14\" r=\"1\"/>", "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1\"/>", "phone": "<rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "check": "<path d=\"m5 12 5 5 9-10\"/>", "torch": "<path d=\"M9 2h6l-1 6h-4zM10 8v13a1 1 0 0 0 4 0V8\"/>", "kbd": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>"};
-const I = n => n=='taka' ? '<b style="font-size:22px">৳</b>' : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
-const $ = s => document.querySelector(s), A = $('#app');
-const fmt = n => '৳' + Number(n || 0).toLocaleString('en-IN');
-let D = {products: [], sales: [], customers: [], expenses: [], models: []}, shop = {name: 'Mobilee Hub', phone: '', address: 'Brahmanbaria'};
-let F = {}, L = {}, tab = 'home', sub = '', S = {p: null, m: 'Cash', step: 1}, period = 'Day', scanner = null;
-if (localStorage.theme == 'dark') document.body.classList.add('dark');
-
-['products', 'sales', 'customers', 'expenses', 'models'].forEach(c =>
+['products', 'sales', 'customers', 'expenses', 'models', 'payables'].forEach(c =>
   db.collection(c).onSnapshot(s => { D[c] = s.docs.map(d => ({id: d.id, ...d.data()})); if (!scanner) render(); }));
 db.doc('settings/main').onSnapshot(d => { if (d.exists) shop = {...shop, ...d.data()}; if (!scanner) render(); });
-
-const start = p => { const d = new Date(); if (p == 'Week') d.setDate(d.getDate() - 6); if (p == 'Month') d.setDate(1); if (p == 'Year') d.setMonth(0, 1); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const sum = (a, k) => a.reduce((x, y) => x + (+y[k] || 0), 0);
-const stopScan = async () => { if (scanner) { try { await scanner.stop(); } catch (e) {} scanner = null; } };
-async function go(t, s = '') { await stopScan(); tab = t; sub = s; render(); }
-
-function render() {
-  const names = [['home', 'Home', 'home'], ['sell', 'Sell', 'cart'], ['scan', 'Scan', 'scan'], ['stock', 'Stock', 'box'], ['more', 'More', 'menu']];
-  $('#nav').innerHTML = names.map(n => `<div class="${tab == n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span>${I(n[2])}</span>${n[1]}</div>`).join('');
-  A.innerHTML = ({home, sell, scan, stock, more})[tab]();
-  if ((tab == 'sell' && S.step == 1) || tab == 'scan' || (tab == 'stock' && sub == 'add')) startScan();
-}
-
-function home() {
-  const t = D.sales.filter(s => s.ts >= start('Day')), baki = sum(D.customers, 'due');
-  return `<h1>${shop.name}</h1><div class="hero"><span>Today</span><b>${fmt(sum(t, 'total'))}</b>
-  <span class="pill or">Profit ${fmt(sum(t, 'profit'))}</span><span class="pill dk">${t.length} sales</span></div>
-  <div class="grid"><div class="tile" onclick="S={p:null,m:'Cash',step:1};go('sell')"><i>${I('cart')}</i>New sale</div><div class="tile" onclick="go('scan')"><i>${I('scan')}</i>Scan phone</div>
-  <div class="tile" onclick="go('more','customers')"><i>${I('users')}</i>Customers</div><div class="tile" onclick="go('more','customers')"><i>${I('taka')}</i>Baki ${fmt(baki)}</div></div>
-  <div class="sub" style="font-weight:700;margin:8px 0">Latest</div>
-  ${[...D.sales].sort((a, b) => b.ts - a.ts).slice(0, 8).map(s => `<div class="card row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${s.name}</b><div class="sub">${s.customer}</div></div></div>
-  <div style="text-align:right"><b class="big" style="font-size:16px">${fmt(s.total)}</b><br><span class="pill ${s.due > 0 ? 'rd' : 'gn'}">${s.due > 0 ? 'Due ' + fmt(s.due) : 'Paid'}</span></div></div>`).join('')}`;
-}
-
-function findCode(code) { return D.products.find(x => x.imei == code || x.id == code); }
-function startScan() {
-  if (scanner) return;
-  scanner = new Html5Qrcode('reader');
-  scanner.start({facingMode: 'environment'}, {fps: 10, qrbox: 200}, async code => {
-    if (tab == 'stock') { await stopScan(); fill(code); render(); return; }
-    const p = findCode(code); if (!p) return;
-    await stopScan(); if (tab == 'sell') { S.p = p; } else { S.f = p; } render();
-  }).catch(() => { scanner = null; });
-}
-async function torch() { try { await scanner.applyVideoConstraints({advanced: [{torch: true}]}); } catch (e) { alert('Torch এই ফোনে সাপোর্ট করে না'); } }
-async function manual() {
-  const c = prompt('IMEI লিখো'); if (!c) return; const p = findCode(c.trim());
-  if (!p) return alert('পাওয়া যায়নি'); await stopScan(); if (tab == 'sell') S.p = p; else S.f = p; render();
-}
-const found = p => p ? `<div class="card row" style="border-color:#22c55e"><div class="lf"><div class="ic" style="background:#22c55e;border-radius:50%;color:#fff">${I('check')}</div><div><b>${p.name} found</b><div class="sub">${p.brand} · ${p.qty > 0 ? 'in stock · ' + p.qty + ' left' : 'out of stock'}</div></div></div><b>${fmt(p.price)}</b></div>` : '';
-
-function sell() {
-  if (S.step == 1) return `<h1>New sale</h1><div class="sub">Step 1 of 2 · Scan</div><br><div id="reader"></div>
-  <div class="sub" style="text-align:center;margin:8px">Scan QR, barcode or IMEI</div>${found(S.p)}
-  <div class="row"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="manual()">${I('kbd')} Manual</button></div>
-  <button class="btn" onclick="if(!S.p||S.p.qty<1)return alert('আগে ফোন স্ক্যান করো (স্টকে থাকতে হবে)');stopScan();S.step=2;S.total=S.p.price;S.paid=S.p.price;render()">Continue ›</button>`;
-  const due = (S.total || 0) - (S.paid || 0);
-  return `<h1>New sale</h1><div class="sub">Step 2 of 2 · Details</div><br>
-  <div class="card"><div class="row"><span class="pill gn">Added from stock</span><b class="sub" onclick="S.step=1;render()">‹ Scan again</b></div>
-  <div class="row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${S.p.name}</b><div class="sub">${S.p.brand} · ${S.p.color} · IMEI ···${String(S.p.imei).slice(-4)}</div></div></div><b class="big">${fmt(S.p.price)}</b></div></div>
-  <div class="card"><div class="row"><b class="sub">Customer</b><b style="color:var(--h);font-size:13px" onclick="pick()">Choose saved ›</b></div>
-  <label>Name</label><input id="cn" value="${S.cn || ''}"><label>Phone</label><input id="cp" type="tel" value="${S.cp || ''}"><label>Address</label><input id="ca" value="${S.ca || ''}"></div>
-  <div class="card"><label>Total</label><input id="tt" type="number" value="${S.total}" oninput="S.total=+this.value;upd()">
-  <label>Paid</label><input id="pd" type="number" value="${S.paid}" oninput="S.paid=+this.value;upd()">
-  <div class="row"><span>Due</span><b class="red" id="du">${fmt(due)}</b></div></div>
-  <div class="chips">${['Cash', 'bKash', 'Nagad', 'Rocket'].map(m => `<span class="${S.m == m ? 'on' : ''}" onclick="keep();S.m='${m}';render()">${m}</span>`).join('')}</div>
-  <button class="btn" onclick="complete()">Complete sale</button>`;
-}
-const upd = () => $('#du').textContent = fmt((S.total || 0) - (S.paid || 0));
-const keep = () => { S.cn = $('#cn').value; S.cp = $('#cp').value; S.ca = $('#ca').value; };
-function pick() {
-  const c = prompt('Saved customers:\n' + D.customers.map((x, i) => (i + 1) + '. ' + x.name + ' ' + x.phone).join('\n') + '\nনম্বর লিখো');
-  const x = D.customers[(+c) - 1]; if (x) { S.cn = x.name; S.cp = x.phone; S.ca = x.address; render(); }
-}
-async function complete() {
-  keep(); if (!S.cn || !S.cp) return alert('নাম ও ফোন দাও');
-  const due = S.total - S.paid, p = S.p, id = S.cp;
-  const b = db.batch();
-  b.set(db.collection('sales').doc(), {name: p.name, imei: p.imei, productId: p.id, customer: S.cn, phone: S.cp, total: S.total, paid: S.paid, due, method: S.m, profit: S.total - (+p.buy || 0), ts: Date.now()});
-  b.update(db.doc('products/' + p.id), {qty: inc(-1)});
-  b.set(db.doc('customers/' + id), {name: S.cn, phone: S.cp, address: S.ca || '', due: inc(due), bought: inc(S.total)}, {merge: true});
-  await b.commit(); S = {p: null, m: 'Cash', step: 1}; go('home');
-}
-
-function scan() { return `<h1>Scan phone</h1><div id="reader"></div><br>${found(S.f)}<div class="row"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="manual()">${I('kbd')} Manual</button></div>`; }
-
-function stock() {
-  const val = D.products.reduce((a, p) => a + p.buy * p.qty, 0);
-  if (sub == 'add') return `<h1>Add phone</h1><div class="sub">IMEI বারকোড/QR স্ক্যান করলেই সব নিজে বসে যাবে, শুধু দাম দাও</div><br>${D.models.length ? `<div class="sub" style="font-weight:700">Model বেছে নাও</div><div class="chips" style="margin-bottom:12px">${D.models.map(m => `<span class="${F.mid == m.id ? 'on' : ''}" onclick="useM('${m.id}')">${m.name}${m.color ? ' · ' + m.color : ''} <b onclick="event.stopPropagation();delM('${m.id}')">×</b></span>`).join('')}</div>` : ''}<div id="reader"></div>
-  <div class="row" style="margin:10px 0"><button class="ob" onclick="torch()">${I('torch')} Torch</button><button class="ob" onclick="rescan()">${I('scan')} Rescan</button></div>
-  <div class="card">${[['name', 'Model'], ['brand', 'Brand'], ['color', 'Color'], ['imei', 'IMEI']].map(f => `<label>${f[1]}</label><input value="${F[f[0]] || ''}" oninput="F.${f[0]}=this.value">`).join('')}
-  <label>Buy price</label><input type="number" value="${F.buy || ''}" oninput="F.buy=this.value"><label>Sell price</label><input type="number" value="${F.price || ''}" oninput="F.price=this.value"></div>
-  <button class="btn" onclick="addP()">Save &amp; scan next</button><button class="btn" style="background:transparent;border:2px solid var(--h)" onclick="go('stock')">Done</button>`;
-  return `<h1>Stock</h1><div class="hero"><span>Stock value (buy)</span><b>${fmt(val)}</b></div><button class="btn" style="margin:0 0 12px" onclick="F={...L};go('stock','add')">+ Add phone</button>
-  ${D.products.map(p => `<div class="card row"><div class="lf"><div class="ic">${I('phone')}</div><div><b>${p.name}</b><div class="sub">${p.brand} · ${p.color} · ${p.imei}</div></div></div><div style="text-align:right"><b>${fmt(p.price)}</b><br><span class="pill ${p.qty > 0 ? 'gn' : 'rd'}">${p.qty} left</span><br><small class="red" onclick="delP('${p.id}')">delete</small></div></div>`).join('')}`;
-}
-async function useM(id) { const m = D.models.find(x => x.id == id); if (!m) return; await stopScan(); F = {mid: id, name: m.name, brand: m.brand, color: m.color, buy: m.buy, price: m.price}; render(); }
-const delM = id => confirm('এই মডেল লিস্ট থেকে মুছবে? (ফোনের স্টক মুছবে না)') && db.doc('models/' + id).delete();
-async function rescan() { await stopScan(); render(); }
-function guess() { if (F.brand || !F.name) return; const n = F.name.toLowerCase(), m = {galaxy: 'Samsung', samsung: 'Samsung', redmi: 'Xiaomi', poco: 'Xiaomi', xiaomi: 'Xiaomi', iphone: 'Apple', tecno: 'Tecno', infinix: 'Infinix', itel: 'Itel', realme: 'Realme', oppo: 'Oppo', vivo: 'Vivo', symphony: 'Symphony', walton: 'Walton', nokia: 'Nokia'}; for (const k in m) if (n.includes(k)) { F.brand = m[k]; break; } }
-function fill(c) {
-  c = c.trim(); navigator.vibrate && navigator.vibrate(80);
-  try { const j = JSON.parse(c); if (j && typeof j == 'object') { Object.assign(F, {name: j.name || j.model || F.name, brand: j.brand || F.brand, color: j.color || F.color, imei: j.imei || F.imei, buy: j.buy ?? F.buy, price: j.price ?? F.price}); guess(); return; } } catch (e) {}
-  const p = c.split(/[|;\n]/).map(x => x.trim());
-  if (p.length >= 4) { [F.name, F.brand, F.color, F.imei] = p; if (p[4]) F.buy = p[4]; if (p[5]) F.price = p[5]; }
-  else { const m = c.match(/\d{15}/); F.imei = m ? m[0] : c; }
-  guess(); if (D.products.some(x => x.imei == F.imei)) alert('এই IMEI আগেই যোগ করা আছে');
-}
-async function addP() {
-  await stopScan();
-  if (!F.name || !F.imei || !F.price) { alert('IMEI স্ক্যান করো, মডেল ও বিক্রির দাম দাও'); return render(); }
-  if (D.products.some(p => p.imei == F.imei)) { alert('এই IMEI আগেই যোগ করা আছে'); return render(); }
-  await db.collection('products').add({name: F.name, brand: F.brand || '', color: F.color || '', imei: F.imei, buy: +F.buy || 0, price: +F.price, qty: 1});
-  const md = {name: F.name, brand: F.brand || '', color: F.color || '', buy: +F.buy || 0, price: +F.price};
-  const ex = D.models.find(m => m.id == F.mid) || D.models.find(m => m.name == md.name && m.color == md.color);
-  let mid = ex ? ex.id : null;
-  if (ex) await db.doc('models/' + ex.id).set(md); else mid = (await db.collection('models').add(md)).id;
-  L = {mid, name: F.name, brand: F.brand, color: F.color, buy: F.buy, price: F.price}; F = {...L}; render();
-}
-const delP = id => confirm('Delete?') && db.doc('products/' + id).delete();
-
-function more() {
-  const items = [['customers', 'Customers', 'Profiles, baki, purchases', 'users'], ['reports', 'Reports', 'Sales, profit, due', 'chart'], ['expenses', 'Expenses', 'Rent, bills, staff', 'wallet'], ['settings', 'Settings', 'Theme, shop info, backup', 'gear']];
-  if (!sub) return `<h1>More</h1>${items.map(i => `<div class="card row" onclick="go('more','${i[0]}')"><div class="lf"><div class="ic">${I(i[3])}</div><div><b>${i[1]}</b><div class="sub">${i[2]}</div></div></div>›</div>`).join('')}`;
-  return `<div class="sub" onclick="go('more')">‹ More</div>` + ({customers, reports, expenses, settings})[sub]();
-}
-function customers() {
-  return `<h1>Customers</h1>${D.customers.map(c => `<div class="card row"><div class="lf"><div class="ic">${I('user')}</div><div><b>${c.name}</b><div class="sub">${c.phone} · ${c.address || ''}<br>Bought ${fmt(c.bought)}</div></div></div>
-  <div style="text-align:right"><b class="${c.due > 0 ? 'red' : 'grn'}">Baki ${fmt(c.due)}</b><br><small onclick="collect('${c.id}')" style="color:var(--h);font-weight:700">+ Collect</small></div></div>`).join('')}`;
-}
-async function collect(id) { const a = +prompt('কত টাকা পেলে?'); if (a > 0) await db.doc('customers/' + id).update({due: inc(-a)}); }
-function reports() {
-  const f = D.sales.filter(s => s.ts >= start(period)), ex = D.expenses.filter(e => e.ts >= start(period));
-  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); d.setHours(0, 0, 0, 0); const a = d.getTime(); return sum(D.sales.filter(s => s.ts >= a && s.ts < a + 864e5), 'total'); }), mx = Math.max(...days, 1);
-  const top = {}; f.forEach(s => top[s.name] = (top[s.name] || 0) + 1);
-  return `<h1>Reports</h1><div class="chips">${['Day', 'Week', 'Month', 'Year'].map(p => `<span class="${period == p ? 'on' : ''}" onclick="period='${p}';render()">${p}</span>`).join('')}</div><br>
-  <div class="grid"><div class="card"><div class="sub">Sales</div><div class="big">${fmt(sum(f, 'total'))}</div></div><div class="card"><div class="sub">Profit</div><div class="big grn">${fmt(sum(f, 'profit'))}</div></div>
-  <div class="card"><div class="sub">Expenses</div><div class="big">${fmt(sum(ex, 'amount'))}</div></div><div class="card"><div class="sub">Due (Baki)</div><div class="big red">${fmt(sum(D.customers, 'due'))}</div></div></div>
-  <div class="card"><b>Sales, last 7 days</b><br><br><div class="bars">${days.map((d, i) => `<i style="height:${d / mx * 100 + 4}%;${i == 6 ? 'background:var(--o)' : ''}"></i>`).join('')}</div></div>
-  <div class="sub" style="font-weight:700;margin:8px 0">Top phones</div><div class="card">${Object.entries(top).sort((a, b) => b[1] - a[1]).map(t => `<div class="row"><b>${t[0]}</b><span class="sub">${t[1]} sold</span></div>`).join('') || '<span class="sub">No sales</span>'}</div>`;
-}
-function expenses() {
-  return `<h1>Expenses</h1><div class="card"><label>Title</label><input id="et" placeholder="Rent / Bill / Staff"><label>Amount</label><input id="ea" type="number">
-  <button class="btn" onclick="addE()">Add expense</button></div>${[...D.expenses].sort((a, b) => b.ts - a.ts).map(e => `<div class="card row"><div class="lf"><div class="ic">${I('wallet')}</div><div><b>${e.title}</b><div class="sub">${new Date(e.ts).toLocaleDateString()}</div></div></div><b class="red">${fmt(e.amount)}</b></div>`).join('')}`;
-}
-async function addE() { if (!$('#et').value || !$('#ea').value) return; await db.collection('expenses').add({title: $('#et').value, amount: +$('#ea').value, ts: Date.now()}); }
-function settings() {
-  return `<h1>Settings</h1><div class="card"><label>Theme</label><div class="row"><button class="ob" onclick="theme('')">Light</button><button class="ob" onclick="theme('dark')">Dark</button></div></div>
-  <div class="card"><label>Shop name</label><input id="sn" value="${shop.name}"><label>Phone</label><input id="sp" value="${shop.phone}"><label>Address</label><input id="sa" value="${shop.address}"></div>
-  <button class="ob" style="width:100%" onclick="backup()">Backup (download JSON)</button><button class="btn" onclick="saveS()">Save settings</button>`;
-}
-function theme(t) { localStorage.theme = t; document.body.classList.toggle('dark', !!t); }
-async function saveS() { await db.doc('settings/main').set({name: $('#sn').value, phone: $('#sp').value, address: $('#sa').value}); alert('Saved'); }
-function backup() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(D)], {type: 'application/json'})); a.download = 'mobilee-backup.json'; a.click(); }
 render();
 </script></body></html>
